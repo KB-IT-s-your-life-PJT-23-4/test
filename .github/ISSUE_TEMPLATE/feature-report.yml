@@ -16,6 +16,7 @@ body:
       label: ⚡️ 이슈 유형
       description: Jira에서 생성할 이슈 유형을 선택해 주세요.
       options:
+        - feat
         - Story
         - Task
         - Bug
