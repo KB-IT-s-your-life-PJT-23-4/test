@@ -50,119 +50,137 @@
 
         - name: Create Jira issue
           id: create
+          shell: bash
           env:
             JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
             JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
             JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
             PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+        
+            ISSUE_TYPE: ${{ steps.issue-parser.outputs.issueparser_issue_type }}
+            PARENT_KEY: ${{ steps.issue-parser.outputs.issueparser_epic_number }}
+            BRANCH_NAME: ${{ steps.issue-parser.outputs.issueparser_branch_name }}
+            ISSUE_DESCRIPTION: ${{ steps.issue-parser.outputs.issueparser_issue_description }}
+            ISSUE_TITLE: ${{ github.event.issue.title }}
+        
           run: |
-            response=$(curl --fail-with-body --silent \
-              --request POST \
-              --url "${JIRA_BASE_URL}/rest/api/3/issue" \
-              --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
-              --header "Accept: application/json" \
-              --header "Content-Type: application/json" \
-              --data "{
-                \"fields\": {
-                  \"issuetype\": {
-                    \"name\": \"${{ steps.issue-parser.outputs.issueparser_issue_type }}\"
+            LABELS=$(echo "${{ steps.issue-parser.outputs.issueparser_issue_label }}" \
+              | tr ',' '\n' \
+              | sed 's/^ *//;s/ *$//' \
+              | jq -R . \
+              | jq -s .)
+        
+            request_body=$(jq -n \
+              --arg issueType "$ISSUE_TYPE" \
+              --arg parentKey "$PARENT_KEY" \
+              --arg projectKey "$PROJECT_KEY" \
+              --arg summary "$ISSUE_TITLE" \
+              --arg branchName "$BRANCH_NAME" \
+              --arg issueDescription "$ISSUE_DESCRIPTION" \
+              --argjson labels "$LABELS" \
+              '{
+                fields: {
+                  issuetype: {
+                    name: $issueType
                   },
-                  \"labels\": ${LABELS},
-                  \"parent\": {
-                    \"key\": \"${{ steps.issue-parser.outputs.issueparser_epic_number }}\"
+                  labels: $labels,
+                  parent: {
+                    key: $parentKey
                   },
-                  \"project\": {
-                    \"key\": \"${PROJECT_KEY}\"
+                  project: {
+                    key: $projectKey
                   },
-                  \"summary\": \"[BE] ${{ github.event.issue.title }}\",
-                  \"description\": {
-                    \"version\": 1,
-                    \"type\": \"doc\",
-                    \"content\": [
+                  summary: $summary,
+                  description: {
+                    version: 1,
+                    type: "doc",
+                    content: [
                       {
-                        \"type\": \"heading\",
-                        \"attrs\": { \"level\": 3 },
-                        \"content\": [
+                        type: "heading",
+                        attrs: {
+                          level: 3
+                        },
+                        content: [
                           {
-                            \"type\": \"text\",
-                            \"text\": \"🌿 브랜치명\"
+                            type: "text",
+                            text: "🌿 브랜치명"
                           }
                         ]
                       },
                       {
-                        \"type\": \"paragraph\",
-                        \"content\": [
+                        type: "paragraph",
+                        content: [
                           {
-                            \"type\": \"text\",
-                            \"text\": \"${{ steps.issue-parser.outputs.issueparser_branch_name }}\"
+                            type: "text",
+                            text: $branchName
                           }
                         ]
                       },
                       {
-                        \"type\": \"heading\",
-                        \"attrs\": { \"level\": 3 },
-                        \"content\": [
+                        type: "heading",
+                        attrs: {
+                          level: 3
+                        },
+                        content: [
                           {
-                            \"type\": \"text\",
-                            \"text\": \"📌 이슈 설명\"
+                            type: "text",
+                            text: "📌 이슈 설명"
                           }
                         ]
                       },
                       {
-                        \"type\": \"paragraph\",
-                        \"content\": [
+                        type: "paragraph",
+                        content: [
                           {
-                            \"type\": \"text\",
-                            \"text\": \"${{ steps.issue-parser.outputs.issueparser_issue_description }}\"
+                            type: "text",
+                            text: $issueDescription
                           }
                         ]
                       }
                     ]
                   }
                 }
-              }")
+              }'
+            )
         
-               echo "Jira response: $response"
-
-               echo "===== Jira 요청 데이터 ====="
-              echo "$request_body" | jq .
-          
-              http_status=$(curl --silent \
-                --output jira-response.json \
-                --write-out "%{http_code}" \
-                --request POST \
-                --url "${JIRA_BASE_URL}/rest/api/3/issue" \
-                --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
-                --header "Accept: application/json" \
-                --header "Content-Type: application/json" \
-                --data "$request_body"
-              )
-          
-              echo "===== Jira 응답 상태 ====="
-              echo "HTTP Status: $http_status"
-          
-              echo "===== Jira 오류 또는 응답 내용 ====="
-              if [ -s jira-response.json ]; then
-                jq . jira-response.json 2>/dev/null || cat jira-response.json
-              else
-                echo "응답 본문이 없습니다."
-              fi
-          
-              if [ "$http_status" -lt 200 ] || [ "$http_status" -ge 300 ]; then
-                echo "::error::Jira 이슈 생성 실패 - HTTP $http_status"
-                exit 1
-              fi
-
-              issue_key=$(echo "$response" | jq -r '.key')
-          
-              if [ -z "$issue_key" ] || [ "$issue_key" = "null" ]; then
-                echo "Jira 응답에서 이슈 키를 가져오지 못했습니다."
-                exit 1
-              fi
-          
-              echo "Created Jira issue: $issue_key"
-          
-              echo "issue=$issue_key" >> "$GITHUB_OUTPUT"
+            echo "===== Jira 요청 데이터 ====="
+            echo "$request_body" | jq .
+        
+            http_status=$(curl --silent \
+              --output jira-response.json \
+              --write-out "%{http_code}" \
+              --request POST \
+              --url "${JIRA_BASE_URL}/rest/api/3/issue" \
+              --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
+              --header "Accept: application/json" \
+              --header "Content-Type: application/json" \
+              --data "$request_body"
+            )
+        
+            echo "===== Jira 응답 상태 ====="
+            echo "HTTP Status: $http_status"
+        
+            echo "===== Jira 응답 내용 ====="
+            if [ -s jira-response.json ]; then
+              jq . jira-response.json 2>/dev/null || cat jira-response.json
+            else
+              echo "응답 본문이 없습니다."
+            fi
+        
+            if [ "$http_status" -lt 200 ] || [ "$http_status" -ge 300 ]; then
+              echo "::error::Jira 이슈 생성 실패 - HTTP $http_status"
+              exit 1
+            fi
+        
+            issue_key=$(jq -r '.key' jira-response.json)
+        
+            if [ -z "$issue_key" ] || [ "$issue_key" = "null" ]; then
+              echo "::error::Jira 응답에서 이슈 키를 가져오지 못했습니다."
+              exit 1
+            fi
+        
+            echo "Created Jira issue: $issue_key"
+            echo "issue=$issue_key" >> "$GITHUB_OUTPUT"
 
         - name: Log created issue		# Jira issue가 생성됐다는 로그. '상위 이슈 키'/'생성된 이슈 키' 형태로 보인다.
           run: echo "Jira Issue ${{ steps.issue-parser.outputs.parentKey }}/${{ steps.create.outputs.issue }} was created"
