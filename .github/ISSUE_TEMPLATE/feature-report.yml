@@ -1,0 +1,36 @@
+name: 기능 개발
+description: 새로운 기능 개발 이슈를 생성합니다.
+title: ""
+labels: []
+body:
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: 이슈 유형
+      options:
+        - Story
+        - Bug
+        - Task
+    validations:
+      required: true
+
+  - type: input
+    id: epic_number
+    attributes:
+      label: 상위 에픽 Number
+      description: 예시: PET-1
+
+  - type: input
+    id: branch_name
+    attributes:
+      label: 브랜치명
+      placeholder: user-login
+    validations:
+      required: true
+
+  - type: textarea
+    id: issue_description
+    attributes:
+      label: 이슈 설명
+    validations:
+      required: true
