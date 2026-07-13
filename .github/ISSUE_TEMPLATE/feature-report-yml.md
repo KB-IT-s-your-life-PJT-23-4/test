@@ -1,5 +1,5 @@
 ---
-name: 기능 개발 요청
+name: feature-report.yml
 about: Suggest an idea for this project
 title: ''
 labels: API, bug, Deploy, Docs, Feat, Refactor
