@@ -53,6 +53,11 @@
           id: create-issue
           shell: bash
           env:
+            JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+            JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+            JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+            PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+          
             ISSUE_TITLE: ${{ github.event.issue.title }}
             BRANCH_NAME: ${{ steps.issue-parser.outputs.issueparser_branch_name }}
             ISSUE_DESCRIPTION: ${{ steps.issue-parser.outputs.issueparser_issue_description }}
