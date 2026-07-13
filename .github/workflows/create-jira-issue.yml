@@ -77,9 +77,24 @@
             git checkout -b ${{ steps.create.outputs.issue }}
             git push origin ${{ steps.create.outputs.issue }}
 
-        - name: Update issue title			# issue 제목에 Jira 티켓 번호가 같이 붙게 된다.
-          uses: actions-cool/issues-helper@v3
-          with:
-            actions: "update-issue"
-            token: ${{ secrets.GITHUB_TOKEN }}
-            title: "${{ steps.create.outputs.issue }} ${{ github.event.issue.title }}"
+        - name: Update GitHub issue title
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            ISSUE_NUMBER: ${{ github.event.issue.number }}
+            ISSUE_TITLE: ${{ github.event.issue.title }}
+            JIRA_KEY: ${{ steps.create.outputs.issue }}
+          run: |
+            gh issue edit "$ISSUE_NUMBER" \
+              --repo "${{ github.repository }}" \
+              --title "[${JIRA_KEY}] ${ISSUE_TITLE}"
+
+        - name: Add Jira issue comment
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            ISSUE_NUMBER: ${{ github.event.issue.number }}
+            JIRA_KEY: ${{ steps.create.outputs.issue }}
+            JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          run: |
+            gh issue comment "$ISSUE_NUMBER" \
+              --repo "${{ github.repository }}" \
+              --body "Jira Issue Created: [${JIRA_KEY}](${JIRA_BASE_URL}/browse/${JIRA_KEY})"
