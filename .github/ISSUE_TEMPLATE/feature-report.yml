@@ -1,6 +1,6 @@
 name: Project 이슈 생성
 description: Project Repository에 이슈를 생성하며, 생성된 이슈는 Jira와 연동됩니다.
-title: ""
+title: "이슈 이름을 작성해주세요"
 labels:
   - order
 
