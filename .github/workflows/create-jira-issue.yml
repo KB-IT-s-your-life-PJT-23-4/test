@@ -137,15 +137,8 @@
               --data "$request_body"
             )
         
-            echo "===== Jira 응답 상태 ====="
             echo "HTTP Status: $http_status"
-        
-            echo "===== Jira 응답 내용 ====="
-            if [ -s jira-response.json ]; then
-              jq . jira-response.json 2>/dev/null || cat jira-response.json
-            else
-              echo "응답 본문이 없습니다."
-            fi
+            jq . jira-response.json 2>/dev/null || cat jira-response.json
         
             if [ "$http_status" -lt 200 ] || [ "$http_status" -ge 300 ]; then
               echo "::error::Jira Epic 생성 실패 - HTTP $http_status"
@@ -160,9 +153,6 @@
             fi
         
             echo "Created Jira Epic: $issue_key"
-        
-            # 다음 Step에서 사용:
-            # ${{ steps.create-issue.outputs.issue }}
             echo "issue=$issue_key" >> "$GITHUB_OUTPUT"
 
         - name: Log created issue		# Jira issue가 생성됐다는 로그. '상위 이슈 키'/'생성된 이슈 키' 형태로 보인다.
