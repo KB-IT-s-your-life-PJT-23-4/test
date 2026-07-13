@@ -124,6 +124,35 @@
         
                echo "Jira response: $response"
 
+               echo "===== Jira 요청 데이터 ====="
+              echo "$request_body" | jq .
+          
+              http_status=$(curl --silent \
+                --output jira-response.json \
+                --write-out "%{http_code}" \
+                --request POST \
+                --url "${JIRA_BASE_URL}/rest/api/3/issue" \
+                --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
+                --header "Accept: application/json" \
+                --header "Content-Type: application/json" \
+                --data "$request_body"
+              )
+          
+              echo "===== Jira 응답 상태 ====="
+              echo "HTTP Status: $http_status"
+          
+              echo "===== Jira 오류 또는 응답 내용 ====="
+              if [ -s jira-response.json ]; then
+                jq . jira-response.json 2>/dev/null || cat jira-response.json
+              else
+                echo "응답 본문이 없습니다."
+              fi
+          
+              if [ "$http_status" -lt 200 ] || [ "$http_status" -ge 300 ]; then
+                echo "::error::Jira 이슈 생성 실패 - HTTP $http_status"
+                exit 1
+              fi
+
               issue_key=$(echo "$response" | jq -r '.key')
           
               if [ -z "$issue_key" ] || [ "$issue_key" = "null" ]; then
