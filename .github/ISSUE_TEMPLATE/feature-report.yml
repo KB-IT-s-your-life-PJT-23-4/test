@@ -32,23 +32,6 @@ body:
     validations:
       required: true
 
-  - type: dropdown
-    id: issue_label
-    attributes:
-      label: 🏷️ 레이블
-      description: Jira 이슈 세부 사항에 추가할 레이블을 선택해 주세요.
-      multiple: true
-      options:
-        - backend
-        - frontend
-        - database
-        - infrastructure
-        - documentation
-        - refactor
-        - test
-    validations:
-      required: true
-
   - type: input
     id: branch_name
     attributes:
