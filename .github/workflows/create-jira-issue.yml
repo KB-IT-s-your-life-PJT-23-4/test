@@ -171,6 +171,8 @@
             persist-credentials: true
 
         - name: Create branch with Ticket number	# 자동으로 branch도 생성한다.
+          env:
+            TICKET_NUMBER: ${{ steps.create-issue.outputs.issue }}
           run: |
             BRANCH_NAME="${{ steps.issue-parser.outputs.issueparser_branch_name }}"
             NEW_BRANCH_NAME="feature/${TICKET_NUMBER}_$(echo ${BRANCH_NAME} | sed 's/ /-/g')"
