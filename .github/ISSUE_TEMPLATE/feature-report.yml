@@ -9,15 +9,6 @@ body:
     attributes:
       value: |
         GitHub 이슈를 생성하면 동일한 제목과 입력 내용을 바탕으로 Jira Epic이 자동 생성됩니다.
-
-  - type: input
-    id: parentKey
-    attributes:
-      label: '에픽 Ticket Number'
-      description: '에픽 Ticket Number를 기입해주세요'
-      placeholder: 'ABC-00'
-    validations:
-      required: true
     
   - type: input
     id: branch_name
