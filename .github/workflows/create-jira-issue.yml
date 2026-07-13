@@ -57,8 +57,6 @@
             JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
             PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
         
-            ISSUE_TYPE: ${{ steps.issue-parser.outputs.issueparser_issue_type }}
-            PARENT_KEY: ${{ steps.issue-parser.outputs.issueparser_epic_number }}
             BRANCH_NAME: ${{ steps.issue-parser.outputs.issueparser_branch_name }}
             ISSUE_DESCRIPTION: ${{ steps.issue-parser.outputs.issueparser_issue_description }}
             ISSUE_TITLE: ${{ github.event.issue.title }}
@@ -71,22 +69,12 @@
               | jq -s .)
         
             request_body=$(jq -n \
-              --arg issueType "$ISSUE_TYPE" \
-              --arg parentKey "$PARENT_KEY" \
               --arg projectKey "$PROJECT_KEY" \
               --arg summary "$ISSUE_TITLE" \
               --arg branchName "$BRANCH_NAME" \
               --arg issueDescription "$ISSUE_DESCRIPTION" \
-              --argjson labels "$LABELS" \
               '{
                 fields: {
-                  issuetype: {
-                    name: $issueType
-                  },
-                  labels: $labels,
-                  parent: {
-                    key: $parentKey
-                  },
                   project: {
                     key: $projectKey
                   },
