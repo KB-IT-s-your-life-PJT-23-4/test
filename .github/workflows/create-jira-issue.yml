@@ -20,6 +20,7 @@
             JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
             JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
             JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+            PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
 
         - name: Checkout main code	# 이건 뭐지?
           uses: actions/checkout@v4
