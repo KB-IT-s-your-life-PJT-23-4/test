@@ -1,100 +1,165 @@
-  name: Create Jira issue
-  on:
-    issues:
-      types:
-        - opened
+name: Create Jira issue
 
-  permissions:           # 권한 부여 
-    contents: write      
-    issues: write
-    pull-requests: write
+on:
+  issues:
+    types:
+      - opened
 
-  jobs:
-    create-issue:
-      name: Create Jira issue	
-      runs-on: ubuntu-latest
-      steps:
-        - name: Login		# secret에 입력한 정보를 토대로 Jira에 로그인
-          uses: atlassian/gajira-login@v3
-          env:
-            JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
-            JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-            JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+permissions:
+  contents: write
+  issues: write
 
-        - name: Checkout main code	# 이건 뭐지?
-          uses: actions/checkout@v4
-          with:
-            ref: main
-            persist-credentials: true
+jobs:
+  issue-sync:
+    name: Create Jira issue
+    runs-on: ubuntu-latest
 
-        - name: Issue Parser			# 위에서 저장한 issue_form.yml에서 값을 따온다
-          uses: stefanbuck/github-issue-parser@v3
-          id: issue-parser
-          with:
-            template-path: .github/ISSUE_TEMPLATE/feature-report.yml
+    env:
+      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+      PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
 
-        - name: Log Issue Parser		# 이를 통해 action에서 log로 값이 잘 들어갔는지 확인할 수 있다
-          run: |
-            echo '${{ steps.issue-parser.outputs.jsonString }}'
+    steps:
+      - name: JIRA Login
+        run: |
+          curl --fail-with-body --request GET \
+            --url "https://${JIRA_BASE_URL}/rest/api/3/myself" \
+            --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
+            --header "Accept: application/json"
 
-        - name: Convert markdown to Jira Syntax	# github과 Jira의 마크다운 문법 차이가 있어서, 이를 변환하는 과정
-          uses: peter-evans/jira2md@v1
-          id: md2jira
-          with:
-            input-text: |
-              ### Github Issue Link
-              - ${{ github.event.issue.html_url }}
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
 
-              ${{ github.event.issue.body }}
-            mode: md2jira
+      - name: Issue Parser
+        uses: stefanbuck/github-issue-parser@v3
+        id: issue-parser
+        with:
+          template-path: .github/ISSUE_TEMPLATE/feature-report.yml
 
-        - name: Create Issue		# 입력한 값을 토대로 Jira issue 생성
-          id: create
-          uses: atlassian/gajira-create@v3
-          with:
-            project: "project name"
-            issuetype: Task
-            summary: "${{ github.event.issue.title }}"
-            description: "${{ steps.md2jira.outputs.output-text }}"
-            fields: |
-              {
-                "parent": {
-                  "key": "${{ steps.issue-parser.outputs.issueparser_parentKey }}"
+      - name: Create JIRA issue
+        id: create-issue
+        shell: bash
+        run: |
+          LABELS=$(echo "${{ steps.issue-parser.outputs.issueparser_issue_label }}" \
+            | tr ',' '\n' \
+            | sed 's/^ *//;s/ *$//' \
+            | jq -R . \
+            | jq -s .)
+
+          response=$(curl --fail-with-body --silent --request POST \
+            --url "https://${JIRA_BASE_URL}/rest/api/3/issue" \
+            --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --data "{
+              \"fields\": {
+                \"issuetype\": {
+                  \"name\": \"${{ steps.issue-parser.outputs.issueparser_issue_type }}\"
+                },
+                \"labels\": ${LABELS},
+                \"parent\": {
+                  \"key\": \"${{ steps.issue-parser.outputs.issueparser_epic_number }}\"
+                },
+                \"project\": {
+                  \"key\": \"${PROJECT_KEY}\"
+                },
+                \"summary\": \"[BE] ${{ github.event.issue.title }}\",
+                \"description\": {
+                  \"version\": 1,
+                  \"type\": \"doc\",
+                  \"content\": [
+                    {
+                      \"type\": \"heading\",
+                      \"attrs\": {
+                        \"level\": 3
+                      },
+                      \"content\": [
+                        {
+                          \"type\": \"text\",
+                          \"text\": \"🌿 브랜치명\"
+                        }
+                      ]
+                    },
+                    {
+                      \"type\": \"paragraph\",
+                      \"content\": [
+                        {
+                          \"type\": \"text\",
+                          \"text\": \"${{ steps.issue-parser.outputs.issueparser_branch_name }}\"
+                        }
+                      ]
+                    },
+                    {
+                      \"type\": \"heading\",
+                      \"attrs\": {
+                        \"level\": 3
+                      },
+                      \"content\": [
+                        {
+                          \"type\": \"text\",
+                          \"text\": \"📌 이슈 설명\"
+                        }
+                      ]
+                    },
+                    {
+                      \"type\": \"paragraph\",
+                      \"content\": [
+                        {
+                          \"type\": \"text\",
+                          \"text\": \"${{ steps.issue-parser.outputs.issueparser_issue_description }}\"
+                        }
+                      ]
+                    }
+                  ]
                 }
               }
+            }")
 
-        - name: Log created issue		# Jira issue가 생성됐다는 로그. '상위 이슈 키'/'생성된 이슈 키' 형태로 보인다.
-          run: echo "Jira Issue ${{ steps.issue-parser.outputs.parentKey }}/${{ steps.create.outputs.issue }} was created"
+          echo "Jira response: $response"
 
-        - name: Checkout develop code		# 몰?루
-          uses: actions/checkout@v4
-          with:
-            ref: develop
-            persist-credentials: true
+          issue_key=$(echo "$response" | jq -r '.key')
 
-        - name: Create branch with Ticket number	# 자동으로 branch도 생성한다.
-          run: |
-            git checkout -b ${{ steps.create.outputs.issue }}
-            git push origin ${{ steps.create.outputs.issue }}
+          if [ -z "$issue_key" ] || [ "$issue_key" = "null" ]; then
+            echo "Jira 이슈 키를 응답에서 가져오지 못했습니다."
+            exit 1
+          fi
 
-        - name: Update GitHub issue title
-          env:
-            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-            ISSUE_NUMBER: ${{ github.event.issue.number }}
-            ISSUE_TITLE: ${{ github.event.issue.title }}
-            JIRA_KEY: ${{ steps.create.outputs.issue }}
-          run: |
-            gh issue edit "$ISSUE_NUMBER" \
-              --repo "${{ github.repository }}" \
-              --title "[${JIRA_KEY}] ${ISSUE_TITLE}"
+          echo "Jira issue key: $issue_key"
+          echo "key=$issue_key" >> "$GITHUB_ENV"
 
-        - name: Add Jira issue comment
-          env:
-            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-            ISSUE_NUMBER: ${{ github.event.issue.number }}
-            JIRA_KEY: ${{ steps.create.outputs.issue }}
-            JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
-          run: |
-            gh issue comment "$ISSUE_NUMBER" \
-              --repo "${{ github.repository }}" \
-              --body "Jira Issue Created: [${JIRA_KEY}](${JIRA_BASE_URL}/browse/${JIRA_KEY})"
+      - name: Create branch with JIRA issue key
+        shell: bash
+        run: |
+          TICKET_NUMBER="${{ env.key }}"
+          BRANCH_NAME="${{ steps.issue-parser.outputs.issueparser_branch_name }}"
+
+          SAFE_BRANCH_NAME=$(echo "$BRANCH_NAME" \
+            | sed 's/ /-/g' \
+            | sed 's/[^a-zA-Z0-9._-]//g')
+
+          NEW_BRANCH_NAME="feature/${TICKET_NUMBER}_${SAFE_BRANCH_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$NEW_BRANCH_NAME"
+          git push origin "$NEW_BRANCH_NAME"
+
+      - name: Update issue title
+        uses: actions-cool/issues-helper@v3
+        with:
+          actions: update-issue
+          token: ${{ secrets.GITHUB_TOKEN }}
+          issue-number: ${{ github.event.issue.number }}
+          title: '[${{ env.key }}] ${{ github.event.issue.title }}'
+
+      - name: Add comment with Jira issue link
+        uses: actions-cool/issues-helper@v3
+        with:
+          actions: create-comment
+          token: ${{ secrets.GITHUB_TOKEN }}
+          issue-number: ${{ github.event.issue.number }}
+          body: 'Jira Issue Created: [${{ env.key }}](https://${{ secrets.JIRA_BASE_URL }}/browse/${{ env.key }})'
