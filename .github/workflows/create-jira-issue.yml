@@ -123,7 +123,7 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         ISSUE_NUMBER: ${{ github.event.issue.number }}
         ISSUE_TITLE: ${{ github.event.issue.title }}
-        JIRA_KEY: ${{ steps.create.outputs.issue }}
+        JIRA_KEY: ${{ env.key }}
       run: |
         gh issue edit "$ISSUE_NUMBER" \
           --repo "${{ github.repository }}" \
@@ -133,7 +133,7 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         ISSUE_NUMBER: ${{ github.event.issue.number }}
-        JIRA_KEY: ${{ steps.create.outputs.issue }}
+        JIRA_KEY: ${{ env.key }}
         JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
       run: |
         gh issue comment "$ISSUE_NUMBER" \
