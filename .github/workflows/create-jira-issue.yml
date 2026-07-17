@@ -114,17 +114,24 @@ jobs:
         git checkout -b "${NEW_BRANCH_NAME}"
         git push origin "${NEW_BRANCH_NAME}"
 
-    - name: Update issue title
-      uses: actions-cool/issues-helper@v3
-      with:
-        actions: 'update-issue'
-        token: ${{ secrets.GITHUB_TOKEN }}
-        title: '[${{ env.key }}] ${{ github.event.issue.title }}'
+    - name: Update GitHub issue title
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        ISSUE_NUMBER: ${{ github.event.issue.number }}
+        ISSUE_TITLE: ${{ github.event.issue.title }}
+        JIRA_KEY: ${{ steps.create.outputs.issue }}
+      run: |
+        gh issue edit "$ISSUE_NUMBER" \
+          --repo "${{ github.repository }}" \
+          --title "[${JIRA_KEY}] ${ISSUE_TITLE}"
 
-    - name: Add comment with Jira issue link
-      uses: actions-cool/issues-helper@v3
-      with:
-        actions: 'create-comment'
-        token: ${{ secrets.GITHUB_TOKEN }}
-        issue-number: ${{ github.event.issue.number }}
-        body: 'Jira Issue Created: [${{ env.key }}](https://${{ secrets.JIRA_BASE_URL }}/browse/${{ env.key }})'
+    - name: Add Jira issue comment
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        ISSUE_NUMBER: ${{ github.event.issue.number }}
+        JIRA_KEY: ${{ steps.create.outputs.issue }}
+        JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      run: |
+        gh issue comment "$ISSUE_NUMBER" \
+          --repo "${{ github.repository }}" \
+          --body "Jira Issue Created: [${JIRA_KEY}](${JIRA_BASE_URL}/browse/${JIRA_KEY})"
