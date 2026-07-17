@@ -4,6 +4,10 @@ on:
     types:
       - opened
 
+permissions:
+  contents: write
+  issues: write
+
 jobs:
   issue-sync:
     name: Create Jira issue
