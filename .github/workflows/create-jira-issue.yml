@@ -17,7 +17,7 @@ jobs:
     - name: JIRA Login
       run: |
         curl --fail --request GET \
-        --url "https://${JIRA_BASE_URL}/rest/api/3/myself" \
+        --url "https://${JIRA_BASE_URL_WITHOUT_HTTPS}/rest/api/3/myself" \
         --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
         --header "Accept: application/json"
   
@@ -37,7 +37,7 @@ jobs:
         LABELS=$(echo "${{ steps.issue-parser.outputs.issueparser_issue_label }}" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | jq -R . | jq -s .)
     
         response=$(curl --fail --silent --request POST \
-          --url "https://${JIRA_BASE_URL}/rest/api/3/issue" \
+          --url "https://${JIRA_BASE_URL_WITHOUT_HTTPS}/rest/api/3/issue" \
           --user "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" \
           --header "Accept: application/json" \
           --header "Content-Type: application/json" \
